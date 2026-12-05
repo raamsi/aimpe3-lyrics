@@ -19,7 +19,7 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 
 initializeAppCheck(app, {
-    provider: new ReCaptchaV3Provider('VOTRE_CLE_DE_SITE_RECAPTCHA_V3'),
+    provider: new ReCaptchaV3Provider('6LfCJhouAAAAAFR89o37anard6ohEQYI9MQFirvK'),
     isTokenAutoRefreshEnabled: true
 });
 
