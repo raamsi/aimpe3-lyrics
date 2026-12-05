@@ -1,0 +1,118 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isVerifiedUser() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email is string;
+    }
+
+    function validLyrics(data) {
+      return data.keys().hasAll([
+          'artist',
+          'title',
+          'artistOriginal',
+          'titleOriginal',
+          'lyricsContent',
+          'timestamps',
+          'timestampCount',
+          'duration',
+          'size',
+          'ownerUid',
+          'ownerEmail',
+          'ownerEmailVerified',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'artist',
+          'title',
+          'artistOriginal',
+          'titleOriginal',
+          'lyricsContent',
+          'timestamps',
+          'timestampCount',
+          'duration',
+          'size',
+          'ownerUid',
+          'ownerEmail',
+          'ownerEmailVerified',
+          'updatedAt'
+        ])
+        && data.artist is string
+        && data.artist.size() > 0
+        && data.artist.size() <= 100
+        && data.title is string
+        && data.title.size() > 0
+        && data.title.size() <= 150
+        && data.artistOriginal is string
+        && data.artistOriginal.size() > 0
+        && data.artistOriginal.size() <= 100
+        && data.titleOriginal is string
+        && data.titleOriginal.size() > 0
+        && data.titleOriginal.size() <= 150
+        && data.lyricsContent is string
+        && data.lyricsContent.size() > 0
+        && data.lyricsContent.size() <= 512000
+        && data.timestamps is list
+        && data.timestamps.size() > 0
+        && data.timestamps.size() <= 20000
+        && data.timestampCount is int
+        && data.timestampCount == data.timestamps.size()
+        && data.duration is number
+        && data.duration >= 0
+        && data.duration <= 86400
+        && data.size is int
+        && data.size > 0
+        && data.size <= 512000
+        && data.ownerUid is string
+        && data.ownerUid.size() > 0
+        && data.ownerEmail is string
+        && data.ownerEmail.size() > 0
+        && data.ownerEmailVerified == true
+        && data.updatedAt is timestamp;
+    }
+
+    match /lyrics/{lyricId} {
+      // Lecture réservée aux comptes authentifiés dont l'e-mail est vérifié.
+      allow read: if isVerifiedUser();
+
+      // Une nouvelle fiche doit appartenir à l'utilisateur qui la crée.
+      allow create: if isVerifiedUser()
+        && lyricId.matches('^[a-z0-9_]{1,200}$')
+        && validLyrics(request.resource.data)
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.ownerEmail == request.auth.token.email
+        && request.resource.data.updatedAt == request.time;
+
+      // Les fiches déjà migrées sont modifiables uniquement par leur UID propriétaire.
+      // Migration unique des anciennes fiches : l'e-mail propriétaire doit correspondre
+      // au jeton vérifié et le nouvel ownerUid est fixé à l'UID de cet utilisateur.
+      allow update: if isVerifiedUser()
+        && validLyrics(request.resource.data)
+        && request.resource.data.updatedAt == request.time
+        && (
+          (
+            resource.data.keys().hasAny(['ownerUid'])
+            && resource.data.ownerUid == request.auth.uid
+            && request.resource.data.ownerUid == resource.data.ownerUid
+            && request.resource.data.ownerEmail == resource.data.ownerEmail
+            && request.resource.data.ownerEmailVerified == resource.data.ownerEmailVerified
+          )
+          ||
+          (
+            !resource.data.keys().hasAny(['ownerUid'])
+            && resource.data.ownerEmail is string
+            && resource.data.ownerEmail == request.auth.token.email
+            && request.resource.data.ownerUid == request.auth.uid
+            && request.resource.data.ownerEmail == resource.data.ownerEmail
+            && request.resource.data.ownerEmailVerified == true
+          )
+        );
+
+      // La suppression doit passer par un processus administratif de confiance.
+      allow delete: if false;
+    }
+  }
+}
