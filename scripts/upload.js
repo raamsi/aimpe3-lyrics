@@ -2,7 +2,7 @@
  * upload.js : publication d'un fichier .lrc (validation, aperçu, modification artiste/titre)
  */
 
-import { doc, setDoc, getDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+import { doc, setDoc, getDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 import { $, on, toast, parseLrc, formatTime, formatDuration, openDialog, setupDialog } from './utils.js';
 
 const MAX_FILE_SIZE = 500 * 1024;
@@ -216,9 +216,10 @@ export function initUpload(auth, db, hooks) {
                 timestampCount: lines.length,
                 duration: lines[lines.length - 1].time,
                 size: file.size,
+                ownerUid: user.uid,
                 ownerEmail: user.email,
                 ownerEmailVerified: true,
-                updatedAt: new Date()
+                updatedAt: serverTimestamp()
             });
 
             toast(`Paroles de « ${title} » publiées !`, 'success');
